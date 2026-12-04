@@ -1,0 +1,4 @@
+<resources>
+    <string name="playback_notification_channel">Now playing</string>
+    <string name="playback_notification_channel_description">Playback controls and the current song.</string>
+</resources>

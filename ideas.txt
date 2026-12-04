@@ -1,0 +1,2 @@
+1. Add a second delay when going to the next song, also when I open an app and another music starts the music stops thats not the issue, then the other music stops the song instantly plays, so add a second delay there as well.
+2. Sync with other phones with same app to amplify the music. The source could be the same device. But connected device with the app can join in and play the same music like an external speaker even if the other device does not have the song which is being played.

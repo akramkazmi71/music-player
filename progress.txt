@@ -1,0 +1,66 @@
+SAMSUNG MUSIC-INSPIRED PLAYER - PROGRESS
+
+Goal
+Create a focused, independently implemented Samsung Music-style local player.
+Reliable no-repeat shuffle is its primary differentiator. Reuse sound existing
+MediaStore, Media3, Room, playlist, and shuffle infrastructure; keep unrelated
+SonicFlow dashboard/features out of the main listening workflow.
+
+Done
+- Read prompt.txt and preserved its shuffle-engine requirements.
+- Connected and authorized Galaxy S23 device over ADB (SM-S911B,
+  serial RZCX50GSEPA).
+- Located Samsung Music package: com.sec.android.app.music.
+- Inspected Samsung Music's Folders, Albums, Artists, and expanded Now Playing
+  screens on the connected device.
+- Confirmed the project already has Kotlin/Compose library, playback, queue,
+  Now Playing, playlist, settings, and shuffle implementations. Existing
+  project progress and test history are documented in progress.md.
+- Replaced the phone's dashboard-first navigation with top tabs for Playlists,
+  Tracks, Albums, Artists, and Folders; the mini-player remains at the bottom.
+- Simplified the primary library, folder, and playlist presentations; Albums
+  use a two-column artwork grid, and the library has search and sort controls.
+- Highlighted the currently playing track with a distinct surface and label;
+  moved shuffle/repeat and cycle progress to the primary Now Playing controls.
+  Centered player metadata and moved secondary tools to a compact top action.
+- Updated Up next to highlight the current queue item with a distinct surface,
+  vertical accent, and explicit NOW PLAYING label instead of only a small arrow.
+- Added a Media3 session activity and an explicit Now Playing action for
+  playback-notification taps. A first device check confirmed MainActivity opens;
+  the final Now Playing route still needs an unlocked-screen check.
+- Removed the timed playback confirmation overlay that could block or resist
+  dismissal.
+- Focused shuffle-engine unit tests pass; the existing pre-generated queue,
+  stable IDs, cycle uniqueness, mode switches, and saved-queue restoration are
+  retained.
+- `testDebugUnitTest`, `compileDebugAndroidTestKotlin`, and `assembleDebug`
+  pass. All 31 connected Android tests pass on SM-S911B (Android 17), including
+  the MediaBrowser library-tree test. These gates passed again after the final
+  player update. The queue-row change also compiles, and its latest debug APK
+  is installed.
+- Launched Android Auto Desktop Head Unit on the laptop, connected it to the
+  phone, and confirmed SonicFlow opens with All songs and Albums browsable.
+  After a track selection, the MediaSession snapshot was paused at position 0,
+  so Auto playback still needs investigation. The DHU process later exited with
+  a segmentation fault after console screenshot commands.
+
+In progress
+- Verify the new screens and notification-to-Now-Playing route visually on an
+  unlocked phone; the device entered its always-on display during the last tap.
+
+Pending
+- Inspect the remaining Samsung Music reference flows on-device, especially
+  Playlists, Tracks, search, overflow/settings, collection details, and queue.
+- Validate notification tap opens the expanded player after unlocking the
+  phone; the code path compiles and the app opens, but that destination was not
+  visually confirmed while the phone was locked.
+- Validate Android Auto on an actual head unit. The MediaBrowser contract
+  passes all connected tests and the DHU browses the library, but track
+  playback was not confirmed and an actual car head unit is unavailable.
+- Compare the installed UI against additional Samsung Music screenshots and
+  refine any visible mismatches without broadening the product scope.
+
+Notes
+- Do not mark a feature or device scenario complete until it has been tested.
+- Keep normal local browsing and playback available without network access.
+- Do not overwrite or replace the detailed project history in progress.md.

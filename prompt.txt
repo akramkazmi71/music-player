@@ -1,0 +1,162 @@
+## 4. CRITICAL FEATURE: Reliable Shuffle Engine
+
+This is the most important feature of the entire application.
+
+Do not implement shuffle by randomly selecting a song every time the current song finishes.
+
+Instead, implement a pre-generated shuffled playback queue.
+
+Maintain two separate structures:
+
+- Original Playlist
+- Playback Queue
+
+The original playlist should preserve its original ordering, normally alphabetical when playing a folder.
+
+The playback queue should contain the actual song sequence used by the playback engine.
+
+Example:
+
+Original playlist:
+
+Song A, Song B, Song C, Song D, Song E, Song F, Song G, Song H
+
+Generated shuffled queue:
+
+Song F, Song A, Song H, Song C, Song B, Song G, Song D, Song E
+
+The playback engine must follow this queue sequentially.
+
+### Shuffle requirements
+
+Implement three modes:
+
+Mode 1: Sequential
+
+- Play songs in their original ordering.
+- Do not shuffle.
+- Respect repeat settings.
+
+Mode 2: Pure Shuffle
+
+- Use the Fisher-Yates algorithm.
+- Shuffle the entire eligible playlist.
+- Each song must appear exactly once in a shuffle cycle.
+- Never repeat a song before the current cycle completes.
+- Avoid starting the next cycle with the final song of the previous cycle, whenever at least two songs are available.
+
+Mode 3: Smart Shuffle
+
+- Also use a pre-generated queue.
+- Prioritize songs that have not been played recently.
+- Use playback history and timestamps.
+- Allow configurable recently played exclusion periods.
+- Do not sacrifice the no-duplicate-per-cycle guarantee.
+
+### Important shuffle behaviour
+
+When shuffle is enabled halfway through playback:
+
+- Keep the currently playing song.
+- Keep the already-played history.
+- Shuffle only the remaining eligible songs.
+- Do not restart playback.
+
+When shuffle is disabled:
+
+- Return to the original playlist ordering.
+- Preserve the current song if it exists in the original playlist.
+- Resume from the correct corresponding position.
+
+When the user manually adds a song:
+
+- Support Play Next.
+- Support Add to Queue.
+- Do not regenerate the entire shuffled queue.
+- Insert the song at the appropriate position.
+
+When the user removes a song:
+
+- Update the playback queue safely.
+- Update the current position if necessary.
+
+When the application is restarted:
+
+- Restore the original playlist.
+- Restore the shuffled queue.
+- Restore current song ID.
+- Restore current queue index.
+- Restore playback position.
+- Restore shuffle and repeat modes.
+- Do not create a new shuffle cycle on application restart.
+
+### Shuffle Integrity
+
+Create a dedicated playback progress indicator showing:
+
+- Number of songs completed.
+- Total eligible songs.
+- Remaining songs.
+- Current cycle number.
+
+Example:
+
+`7 / 120 songs played.`
+
+Implement extensive unit tests for:
+
+- Shuffle correctness.
+- Duplicate prevention.
+- Queue updates.
+- Cycle transitions.
+- Persistence.
+
+Use stable song IDs rather than comparing song titles or complete song objects.
+
+## 5. PRODUCT GOAL: SAMSUNG MUSIC-INSPIRED PLAYER
+
+Use the Samsung Music app on the connected phone as the interaction and visual
+reference. Build a faithful recreation of its observable local music-player
+experience inside this existing Android project. Inspect real screens and
+flows on the phone; do not assume a screen's behavior from a screenshot alone.
+
+Cover the main library destinations and their expected workflows, including
+Playlists, Tracks, Albums, Artists, and Folders; search and sorting; folder,
+album, artist, and playlist contents; song actions; the persistent mini-player;
+the expanded Now Playing screen; queue management; and relevant overflow and
+settings screens. Match Samsung Music's information hierarchy, spacing,
+dark appearance, artwork treatment, and playback-control placement as closely
+as practical while adapting to this app's existing capabilities and screen
+sizes.
+
+Implement the recreation in the existing Kotlin and Jetpack Compose
+architecture. Keep the product focused on the local-player workflow: Playlists,
+Tracks, Albums, Artists, Folders, search and sorting; clear current-track state;
+a persistent mini-player; the full player; queue controls; and essential
+preferences. Avoid SonicFlow-specific dashboard cards, listening-stat panels,
+duplicate-review tools, metadata-enrichment prompts, and unrelated feature
+surfaces in the primary experience unless they are part of the observed
+Samsung Music workflow.
+
+Reuse the existing MediaStore scanner, Media3 playback/session, Room-backed
+library data, and queue persistence where they already work. Keep ordinary
+library browsing and playback offline. Fix these reported usability issues as
+part of the core experience: tapping the playback notification opens the full
+player; the currently playing row is immediately recognizable; transient
+feedback does not block or resist dismissal; and Android Auto can browse the
+library and control playback. Verify each behavior on a device or with focused
+tests before marking it complete.
+
+The reliable shuffle requirements in this document remain authoritative; do
+not replace the pre-generated queue with random per-track selection. Treat
+shuffle as the app's primary differentiator and preserve the no-repeat-per-cycle
+guarantee while simplifying the rest of the app around the familiar player UX.
+
+Create an independent implementation from observed behavior. Do not copy,
+extract, or redistribute Samsung's app code, proprietary assets, or branding.
+Use the user's local music and artwork through Android media APIs, with
+original fallbacks where artwork is unavailable.
+
+Track inspected flows, implementation status, validation, and remaining work
+in `progress.txt`. Keep completed, in-progress, and pending work distinct, and
+record device verification only after it has actually been performed.
