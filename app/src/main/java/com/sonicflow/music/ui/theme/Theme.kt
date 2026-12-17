@@ -151,23 +151,32 @@ fun SonicFlowTheme(
             surfaceContainerHighest = palette.raised,
         )
     }
+    val base = Typography()
     val typography = Typography(
-        displayLarge = Typography().displayLarge.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-1.4).sp),
-        displayMedium = Typography().displayMedium.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-1.1).sp),
-        headlineLarge = Typography().headlineLarge.copy(fontWeight = FontWeight.Bold, letterSpacing = (-.8).sp),
-        headlineMedium = Typography().headlineMedium.copy(fontWeight = FontWeight.Bold, letterSpacing = (-.55).sp),
-        titleLarge = Typography().titleLarge.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-.2).sp),
-        labelSmall = Typography().labelSmall.copy(letterSpacing = .7.sp, fontWeight = FontWeight.Medium),
+        // Expressive display/headline: heavier weight, tighter optical tracking.
+        displayLarge = base.displayLarge.copy(fontWeight = FontWeight.ExtraBold, letterSpacing = (-1.6).sp),
+        displayMedium = base.displayMedium.copy(fontWeight = FontWeight.ExtraBold, letterSpacing = (-1.2).sp),
+        displaySmall = base.displaySmall.copy(fontWeight = FontWeight.Bold, letterSpacing = (-1.0).sp),
+        headlineLarge = base.headlineLarge.copy(fontWeight = FontWeight.ExtraBold, letterSpacing = (-.9).sp),
+        headlineMedium = base.headlineMedium.copy(fontWeight = FontWeight.ExtraBold, letterSpacing = (-.6).sp),
+        headlineSmall = base.headlineSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = (-.4).sp),
+        titleLarge = base.titleLarge.copy(fontWeight = FontWeight.Bold, letterSpacing = (-.3).sp),
+        titleMedium = base.titleMedium.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-.1).sp),
+        bodyLarge = base.bodyLarge.copy(letterSpacing = (-.1).sp),
+        labelLarge = base.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+        // Overline-style small labels: airy tracking for section headers ("NOW PLAYING").
+        labelSmall = base.labelSmall.copy(letterSpacing = 1.1.sp, fontWeight = FontWeight.SemiBold),
     )
     MaterialTheme(
         colorScheme = scheme,
         typography = typography,
         shapes = Shapes(
-            extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
-            small = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
-            medium = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
-            large = androidx.compose.foundation.shape.RoundedCornerShape(26.dp),
-            extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(32.dp),
+            // Expressive shape scale: rounder, more variation across sizes.
+            extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+            small = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+            medium = androidx.compose.foundation.shape.RoundedCornerShape(22.dp),
+            large = androidx.compose.foundation.shape.RoundedCornerShape(30.dp),
+            extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(40.dp),
         ),
         content = content,
     )

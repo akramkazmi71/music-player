@@ -40,7 +40,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -95,6 +100,69 @@ import com.sonicflow.music.domain.library.Id3TagMetadata
 import com.sonicflow.music.playback.AudioEffectsSettings
 
 private data class Destination(val route: String, val label: String, val icon: ImageVector)
+
+private fun navItemSelected(route: String, current: String?): Boolean = when (route) {
+    "library" -> current == "library" || current == "library/albums" || current == "library/artists"
+    "settings" -> current == "settings" || current?.startsWith("settings/") == true
+    else -> current == route
+}
+
+@Composable
+private fun FloatingNavBar(
+    destinations: List<Destination>,
+    currentRoute: String?,
+    onNavigate: (String) -> Unit,
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = RoundedCornerShape(32.dp),
+        tonalElevation = 3.dp,
+        shadowElevation = 10.dp,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            destinations.forEach { dest ->
+                val selected = navItemSelected(dest.route, currentRoute)
+                val weight by animateFloatAsState(if (selected) 1.7f else 1f, tween(320), label = "navWeight")
+                val bg by animateColorAsState(
+                    if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                    tween(260), label = "navBg",
+                )
+                val fg by animateColorAsState(
+                    if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    tween(260), label = "navFg",
+                )
+                Row(
+                    Modifier
+                        .weight(weight)
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(bg)
+                        .selectable(selected = selected, role = Role.Tab) { onNavigate(dest.route) }
+                        .padding(vertical = 13.dp, horizontal = 4.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(dest.icon, dest.label, tint = fg, modifier = Modifier.size(22.dp))
+                    AnimatedVisibility(visible = selected) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Spacer(Modifier.size(7.dp))
+                            Text(
+                                dest.label,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = fg,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 fun SonicFlowApp(
@@ -231,14 +299,18 @@ fun SonicFlowApp(
         }
     }
     val navigateTo: (String) -> Unit = { route ->
-        if (route == "home" && currentRoute != "home") {
-            val returnedToHome = navController.popBackStack("home", inclusive = false)
-            if (!returnedToHome) navController.navigate("home") { launchSingleTop = true }
-        } else {
-            navController.navigate(route) {
-                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                launchSingleTop = true
-                restoreState = true
+        if (route != currentRoute) {
+            // If the destination is already on the back stack (e.g. the start destination
+            // "library", or "home"), return to it directly. popUpTo+restoreState does NOT
+            // reliably return to the graph's start destination, which left the Library tab
+            // unresponsive. Otherwise navigate fresh, collapsing onto the start destination.
+            val poppedToExisting = navController.popBackStack(route, inclusive = false)
+            if (!poppedToExisting) {
+                navController.navigate(route) {
+                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                    launchSingleTop = true
+                    restoreState = true
+                }
             }
         }
     }
@@ -316,7 +388,7 @@ fun SonicFlowApp(
                         Modifier.fillMaxWidth().padding(start = 22.dp, end = 8.dp, top = 7.dp, bottom = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("Music", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                        Text("Music", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.ExtraBold)
                         Box(Modifier.weight(1f))
                         IconButton(onClick = { navigateTo("library") }) {
                             Icon(Icons.Filled.Search, "Search music")
@@ -344,27 +416,31 @@ fun SonicFlowApp(
                         }
                     }
                     Row(
-                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+                            .padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         libraryTabs.forEachIndexed { index, tab ->
                             val selected = index == selectedLibraryTab
-                            Column(
-                                Modifier.selectable(selected = selected, role = Role.Tab) { navigateTo(tab.route) }
-                                    .padding(horizontal = 13.dp, vertical = 7.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(3.dp),
+                            val pillBg by animateColorAsState(
+                                if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                tween(240), label = "tabBg",
+                            )
+                            val pillFg = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                            Box(
+                                Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(pillBg)
+                                    .selectable(selected = selected, role = Role.Tab) { navigateTo(tab.route) }
+                                    .padding(horizontal = 18.dp, vertical = 11.dp),
                             ) {
                                 Text(
                                     tab.label,
-                                    style = if (selected) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
-                                    color = if (selected) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    color = pillFg,
                                 )
-                                if (selected) {
-                                    Box(Modifier.size(width = 24.dp, height = 3.dp).background(MaterialTheme.colorScheme.primary))
-                                } else {
-                                    Spacer(Modifier.size(width = 24.dp, height = 3.dp))
-                                }
                             }
                         }
                     }
@@ -380,35 +456,43 @@ fun SonicFlowApp(
                 ) {
                     Surface(
                         onClick = { navController.navigate("now-playing") { launchSingleTop = true } },
-                        color = MaterialTheme.colorScheme.surface,
-                        shape = RoundedCornerShape(22.dp),
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        shape = RoundedCornerShape(24.dp),
+                        tonalElevation = 3.dp,
+                        shadowElevation = 10.dp,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                     ) {
                         Column {
                             CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
-                            Row(Modifier.fillMaxWidth().padding(start = 6.dp, end = 3.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                AlbumArtwork(currentAlbumId, currentTitle, Modifier.size(38.dp), artworkRevision)
-                                Column(Modifier.weight(1f).padding(horizontal = 8.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(1.dp)) {
-                                    Text(currentTitle, maxLines = 1, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-                                    Text(currentArtist, maxLines = 1, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                AlbumArtwork(currentAlbumId, currentTitle, Modifier.size(48.dp), artworkRevision)
+                                Column(Modifier.weight(1f).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(currentTitle, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                    Text(currentArtist, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
-                                IconButton(onClick = { navController.navigate("queue") { launchSingleTop = true } }, modifier = Modifier.size(38.dp)) { Icon(Icons.AutoMirrored.Filled.QueueMusic, "Open queue", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp)) }
-                                IconButton(onClick = onPlayPause, modifier = Modifier.size(38.dp)) {
-                                    if (isBuffering) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                                    else Icon(if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (isPlaying) "Pause" else "Play", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+                                Surface(onClick = onPlayPause, shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primary, modifier = Modifier.size(44.dp)) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        if (isBuffering) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
+                                        else Icon(if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (isPlaying) "Pause" else "Play", tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(24.dp))
+                                    }
                                 }
-                                IconButton(onClick = onNext, modifier = Modifier.size(38.dp)) { Icon(Icons.Filled.SkipNext, "Next track", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp)) }
+                                IconButton(onClick = onNext, modifier = Modifier.size(44.dp)) { Icon(Icons.Filled.SkipNext, "Next track", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(24.dp)) }
                             }
                             }
                             val progress = if (durationMs > 0) (currentPositionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
-                            LinearProgressIndicator(
-                                progress = { progress },
-                                modifier = Modifier.fillMaxWidth().height(2.dp),
-                                color = MaterialTheme.colorScheme.primary,
-                                trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                            )
+                            Box(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 10.dp)) {
+                                Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .20f)))
+                                Box(Modifier.fillMaxWidth(progress).height(3.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
+                            }
                         }
                     }
+                }
+                if (!expandedLayout && currentRoute != "now-playing" && currentRoute != "lyrics") {
+                    FloatingNavBar(
+                        destinations = destinations,
+                        currentRoute = currentRoute,
+                        onNavigate = navigateTo,
+                    )
                 }
             }
         },
