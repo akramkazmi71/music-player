@@ -101,6 +101,60 @@ fun AlbumArtwork(
     }
 }
 
+/**
+ * Representative accent color for a track's art, used to tint immersive surfaces (Now Playing).
+ * Uses the real embedded/album artwork when available (saturation-weighted average), and falls
+ * back to the deterministic placeholder palette so there is always a sensible color.
+ */
+@Composable
+fun rememberArtworkAccent(albumId: Long?, label: String, artworkRevision: Int = 0): Color {
+    val context = LocalContext.current
+    val palette = rememberArtworkPalette(albumId, label)
+    val fallback = palette.stops.getOrElse(1) { palette.glow }
+    return produceState(fallback, albumId, artworkRevision, fallback) {
+        value = albumId?.let { id ->
+            withContext(Dispatchers.IO) { loadAlbumArtwork(context, id)?.let(::dominantAccent) }
+        } ?: fallback
+    }.value
+}
+
+/** The decoded artwork bitmap for a track, for immersive backgrounds (blurred Now Playing). */
+@Composable
+fun rememberArtworkBitmap(albumId: Long?, artworkRevision: Int = 0): Bitmap? {
+    val context = LocalContext.current
+    return produceState<Bitmap?>(null, albumId, artworkRevision) {
+        value = albumId?.let { id -> withContext(Dispatchers.IO) { loadAlbumArtwork(context, id) } }
+    }.value
+}
+
+private fun dominantAccent(bitmap: Bitmap): Color {
+    val w = bitmap.width
+    val h = bitmap.height
+    if (w <= 0 || h <= 0) return Color(0xFF444444)
+    val step = maxOf(1, maxOf(w, h) / 44)
+    var rSum = 0.0; var gSum = 0.0; var bSum = 0.0; var weightSum = 0.0
+    var y = 0
+    while (y < h) {
+        var x = 0
+        while (x < w) {
+            val p = bitmap.getPixel(x, y)
+            val r = (p shr 16) and 0xFF
+            val g = (p shr 8) and 0xFF
+            val b = p and 0xFF
+            val mx = maxOf(r, maxOf(g, b))
+            val mn = minOf(r, minOf(g, b))
+            val sat = if (mx == 0) 0f else (mx - mn).toFloat() / mx
+            // Favor saturated, mid-bright pixels so the accent reads as the art's "color".
+            val weight = (0.12f + sat) * (if (mx in 40..235) 1.0f else 0.4f)
+            rSum += r * weight; gSum += g * weight; bSum += b * weight; weightSum += weight
+            x += step
+        }
+        y += step
+    }
+    if (weightSum == 0.0) return Color(0xFF444444)
+    return Color((rSum / weightSum).toInt(), (gSum / weightSum).toInt(), (bSum / weightSum).toInt())
+}
+
 private data class ArtworkPalette(
     val stops: List<Color>,
     val glow: Color,

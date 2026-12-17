@@ -9,11 +9,26 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -30,6 +45,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -58,6 +75,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.automirrored.filled.Sort
@@ -176,13 +194,21 @@ fun LibraryScreen(
                 )
             }
         }
-        OutlinedTextField(
+        TextField(
             value = searchQuery,
             onValueChange = { searchQuery = it },
-            modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
-            label = { Text("Search songs, artists, albums") },
+            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+            placeholder = { Text("Search songs, artists, albums") },
+            leadingIcon = { Icon(Icons.Filled.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
             singleLine = true,
-            shape = MaterialTheme.shapes.large,
+            shape = RoundedCornerShape(50),
+            colors = TextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent,
+                disabledIndicatorColor = Color.Transparent,
+            ),
         )
         if (simplifiedPresentation) {
             Row(
@@ -346,25 +372,28 @@ fun LibraryScreen(
             val albums = sortedSongs.groupBy { it.album to it.artist }.toList().sortedBy { it.first.first.lowercase() }
             LazyVerticalGrid(
                 columns = GridCells.Fixed(2),
-                contentPadding = PaddingValues(bottom = 20.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                contentPadding = PaddingValues(bottom = 24.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(22.dp),
             ) {
                 items(albums, key = { (album, artist) -> "$album-$artist" }) { (identity, albumSongs) ->
                     Column(
-                        Modifier.fillMaxWidth().clickable {
-                            onPlaySongs(albumSongs.sortedBy { it.title.lowercase() })
-                        },
-                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                        Modifier.fillMaxWidth()
+                            .clip(RoundedCornerShape(20.dp))
+                            .clickable { onPlaySongs(albumSongs.sortedBy { it.title.lowercase() }) }
+                            .padding(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(11.dp),
                     ) {
                         AlbumArtwork(
                             albumSongs.firstOrNull()?.albumId,
                             identity.first,
-                            Modifier.fillMaxWidth().aspectRatio(1f),
+                            Modifier.fillMaxWidth().aspectRatio(1f).shadow(14.dp, RoundedCornerShape(20.dp), clip = false),
                             artworkRevision,
                         )
-                        Text(identity.first, modifier = Modifier.padding(horizontal = 3.dp), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleSmall, maxLines = 1)
-                        Text("${identity.second} · ${albumSongs.size} tracks", modifier = Modifier.padding(horizontal = 3.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(identity.first, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("${identity.second} · ${albumSongs.size} tracks", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                 }
             }
@@ -586,73 +615,104 @@ fun SongRow(
     onClick: () -> Unit,
 ) {
     var showActions by remember(song.id) { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth()) {
-        Row(
-            Modifier.fillMaxWidth()
-                .background(if (isCurrent) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.background)
-                .clickable(onClick = onClick)
-                .padding(horizontal = 10.dp, vertical = 9.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(9.dp),
-        ) {
+    val rowShape = RoundedCornerShape(22.dp)
+    val onPrimary = MaterialTheme.colorScheme.onPrimary
+    val titleColor = if (isCurrent) onPrimary else MaterialTheme.colorScheme.onSurface
+    val subColor = if (isCurrent) onPrimary.copy(alpha = .78f) else MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        Modifier.fillMaxWidth()
+            .padding(vertical = 3.dp)
+            .clip(rowShape)
+            .then(
+                if (isCurrent) Modifier.background(
+                    Brush.horizontalGradient(
+                        listOf(
+                            MaterialTheme.colorScheme.primary,
+                            MaterialTheme.colorScheme.primary.copy(alpha = .80f),
+                        ),
+                    ),
+                ) else Modifier.background(MaterialTheme.colorScheme.surface.copy(alpha = .40f))
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(13.dp),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            AlbumArtwork(song.albumId, song.title, Modifier.size(56.dp), artworkRevision)
             if (isCurrent) {
                 Box(
-                    Modifier.size(width = 3.dp, height = 48.dp)
-                        .background(MaterialTheme.colorScheme.primary),
-                )
-            }
-            AlbumArtwork(song.albumId, song.title, Modifier.size(48.dp), artworkRevision)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                if (isCurrent) {
-                    Text(
-                        if (isPlaying) "NOW PLAYING" else "CURRENT TRACK",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-                Text(
-                    song.title,
-                    modifier = Modifier.fillMaxWidth().basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 2_000),
-                    maxLines = 1,
-                    softWrap = false,
-                    fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
-                    color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                )
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("${song.artist} · ${song.album}", modifier = Modifier.weight(1f), maxLines = 1, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(song.durationLabel, modifier = Modifier.padding(start = 4.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Modifier.size(56.dp).clip(MaterialTheme.shapes.medium).background(Color.Black.copy(alpha = .40f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (isBuffering) androidx.compose.material3.CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = Color.White)
+                    else if (isPlaying) EqualizerBars(Color.White)
+                    else Icon(Icons.Filled.PlayArrow, "Playing", tint = Color.White, modifier = Modifier.size(26.dp))
                 }
             }
-            CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(0.dp)) {
-                    if (isCurrent) {
-                        IconButton(modifier = Modifier.size(44.dp), onClick = { onTogglePlayback?.invoke() ?: onClick() }) {
-                            if (isBuffering) androidx.compose.material3.CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                            else Icon(if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (isPlaying) "Pause ${song.title}" else "Play ${song.title}", modifier = Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
-                        }
-                    }
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                song.title,
+                modifier = Modifier.fillMaxWidth().basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 2_000),
+                maxLines = 1,
+                softWrap = false,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = titleColor,
+            )
+            Text(
+                "${song.artist} · ${song.album}",
+                maxLines = 1,
+                style = MaterialTheme.typography.labelMedium,
+                color = subColor,
+            )
+        }
+        Text(
+            song.durationLabel,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Medium,
+            color = subColor,
+        )
+        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
+            if (isCurrent && onTogglePlayback != null) {
+                IconButton(modifier = Modifier.size(40.dp), onClick = { onTogglePlayback.invoke() }) {
+                    Icon(if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (isPlaying) "Pause ${song.title}" else "Play ${song.title}", modifier = Modifier.size(24.dp), tint = onPrimary)
+                }
+            }
             if (onAddToQueue != null || onPlayNext != null || onEditMetadata != null || onFindMetadata != null) {
-                        Box {
-                            IconButton(modifier = Modifier.size(40.dp), onClick = { showActions = true }) { Icon(Icons.Filled.MoreVert, "Song actions", modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
-                            DropdownMenu(expanded = showActions, onDismissRequest = { showActions = false }) {
-                                if (showFavorite) {
-                                    DropdownMenuItem(text = { Text(if (isFavorite) "Remove from favorites" else "Add to favorites") }, onClick = { showActions = false; onToggleFavorite() })
-                                }
-                                onPlayNext?.let { action -> DropdownMenuItem(text = { Text("Play next") }, onClick = { showActions = false; action() }) }
-                                onAddToQueue?.let { action -> DropdownMenuItem(text = { Text("Add to queue") }, onClick = { showActions = false; action() }) }
-                                onFindMetadata?.let { action -> DropdownMenuItem(text = { Text("Find online metadata") }, onClick = { showActions = false; action() }) }
-                                onEditMetadata?.let { action -> DropdownMenuItem(text = { Text("Edit details") }, onClick = { showActions = false; action() }) }
-                            }
+                Box {
+                    IconButton(modifier = Modifier.size(38.dp), onClick = { showActions = true }) { Icon(Icons.Filled.MoreVert, "Song actions", modifier = Modifier.size(20.dp), tint = subColor) }
+                    DropdownMenu(expanded = showActions, onDismissRequest = { showActions = false }) {
+                        if (showFavorite) {
+                            DropdownMenuItem(text = { Text(if (isFavorite) "Remove from favorites" else "Add to favorites") }, onClick = { showActions = false; onToggleFavorite() })
                         }
+                        onPlayNext?.let { action -> DropdownMenuItem(text = { Text("Play next") }, onClick = { showActions = false; action() }) }
+                        onAddToQueue?.let { action -> DropdownMenuItem(text = { Text("Add to queue") }, onClick = { showActions = false; action() }) }
+                        onFindMetadata?.let { action -> DropdownMenuItem(text = { Text("Find online metadata") }, onClick = { showActions = false; action() }) }
+                        onEditMetadata?.let { action -> DropdownMenuItem(text = { Text("Edit details") }, onClick = { showActions = false; action() }) }
                     }
                 }
             }
         }
-        HorizontalDivider(
-            modifier = Modifier.padding(start = 67.dp),
-            thickness = 0.5.dp,
-            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.22f),
-        )
+    }
+}
+
+@Composable
+private fun EqualizerBars(color: Color, modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "equalizer")
+    Row(modifier.height(20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        repeat(4) { index ->
+            val fraction by transition.animateFloat(
+                initialValue = 0.28f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(
+                    tween(durationMillis = 380 + index * 110, easing = FastOutSlowInEasing),
+                    RepeatMode.Reverse,
+                ),
+                label = "bar$index",
+            )
+            Box(Modifier.width(3.5.dp).fillMaxHeight(fraction).clip(RoundedCornerShape(2.dp)).background(color))
+        }
     }
 }
